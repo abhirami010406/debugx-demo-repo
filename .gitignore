@@ -1,0 +1,68 @@
+﻿# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Node.js
+node_modules/
+dist/
+dist-ssr/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local DebugX data
+backend/data/*.json
+
+# Temporary test outputs
+debugx-*-response.json
+debugx-test-event.json
+
+# Database backups
+/backups/
+
+# Local testing projects
+/debugx-ci-test/
+/debugx-source/
+/demo-app/
+
+# Local code backups
+*.bak
+*.backup*
+*-backup*
+*.before-*
+*.pre-*
+*.phase1-backup
+*_backup.py
+
+# Configuration backups
+/Dockerfile.backup*
+/docker-compose.yml.backup*
+/frontend/nginx.conf.backup*
+
+# Temporary reports and files
+/github_workflow_*.txt
+/"wsl -d Ubuntu-DebugX.txt"
+
+# Remaining local backups and temporary files
+*.pre_approval_backup
+/wsl -d Ubuntu-DebugX.txt
+/frontend/src/App_backup.jsx

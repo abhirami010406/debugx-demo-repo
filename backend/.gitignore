@@ -1,0 +1,30 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# DebugX local data
+data/*.json
+
+# Logs
+*.log
+
+# Local backup files
+*.bak
+*.backup
+*.pre_approval_backup
+*.backup_*
+*.bak_*
+*.keyerror-backup
+*.phase1-backup
