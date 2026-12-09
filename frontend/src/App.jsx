@@ -9,11 +9,12 @@ const API = import.meta.env.VITE_API_BASE_URL || "";
 
 async function api(url, options = {}) {
   const response = await fetch(`${API}${url}`, {
+    ...options,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(options.headers || {}),
     },
-    ...options,
   });
 
   const text = await response.text();
@@ -146,19 +147,29 @@ function App() {
   const [selectedIncident, setSelectedIncident] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    async function checkSession() {
+      try {
+        const currentUser = await api("/api/auth/me");
+        setUser(currentUser);
+      } catch {
+        setUser(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    }
+
+    checkSession();
+  }, []);
+
   const navigate = (nextPage) => {
     setPage(nextPage);
     setSidebarOpen(false);
   };
 
-  /*
-   * Accept either:
-   * - complete incident object
-   * - incident ID
-   *
-   * This fixes the previous mismatch between Dashboard,
-   * Incidents and IncidentDetails.
-   */
   const openIncident = (incident) => {
     if (!incident) return;
 
@@ -167,20 +178,42 @@ function App() {
     setSidebarOpen(false);
   };
 
+  const handleLogout = async () => {
+    try {
+      await api("/api/auth/logout", {
+        method: "POST",
+      });
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+
+    setUser(null);
+    setPage("dashboard");
+  };
+
+  if (authLoading) {
+    return <div className="auth-loading">Loading DebugX...</div>;
+  }
+
+  if (!user) {
+    return <AuthScreen onAuthenticated={setUser} />;
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
         page={page}
         navigate={navigate}
         open={sidebarOpen}
+        user={user}
       />
 
       <div className="main-area">
         <Topbar
           page={page}
-          onMenu={() =>
-            setSidebarOpen((value) => !value)
-          }
+          onMenu={() => setSidebarOpen((value) => !value)}
+          user={user}
+          onLogout={handleLogout}
         />
 
         <main className="page-container">
@@ -217,7 +250,165 @@ function App() {
           {page === "correlation" && <Correlation />}
 
           {page === "fix-history" && <FixHistory />}
+          {page === "users" && user.role === "admin" && (
+            <UserManagement />
+          )}
         </main>
+      </div>
+    </div>
+  );
+}
+/* =========================================================
+   AUTHENTICATION
+========================================================= */
+
+function AuthScreen({ onAuthenticated }) {
+  const [mode, setMode] = useState("login");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    setError("");
+    setLoading(true);
+
+    try {
+      const endpoint =
+        mode === "login"
+          ? "/api/auth/login"
+          : "/api/auth/register";
+
+      const payload =
+        mode === "login"
+          ? { email, password }
+          : { name, email, password };
+
+      const result = await api(endpoint, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      onAuthenticated(result.user);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <div className="auth-logo">DX</div>
+
+        <h1>Welcome to DebugX</h1>
+
+        <p className="auth-subtitle">
+          AI-powered software incident analysis
+        </p>
+
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={mode === "login" ? "active" : ""}
+            onClick={() => {
+              setMode("login");
+              setError("");
+            }}
+          >
+            Login
+          </button>
+
+          <button
+            type="button"
+            className={mode === "register" ? "active" : ""}
+            onClick={() => {
+              setMode("register");
+              setError("");
+            }}
+          >
+            Register
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          {mode === "register" && (
+            <div className="auth-field">
+              <label>Full Name</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter your name"
+                minLength={2}
+                maxLength={100}
+                required
+              />
+            </div>
+          )}
+
+          <div className="auth-field">
+            <label>Email Address</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter your email"
+              required
+            />
+          </div>
+
+          <div className="auth-field">
+            <label>Password</label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              minLength={mode === "register" ? 8 : 1}
+              maxLength={128}
+              required
+            />
+          </div>
+
+          {error && (
+            <div className="auth-error">
+              {error}
+            </div>
+          )}
+
+          <button
+            className="auth-submit"
+            type="submit"
+            disabled={loading}
+          >
+            {loading
+              ? "Please wait..."
+              : mode === "login"
+                ? "Login"
+                : "Create Account"}
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          {mode === "login"
+            ? "Don't have an account?"
+            : "Already have an account?"}
+
+          <button
+            type="button"
+            onClick={() => {
+              setMode(mode === "login" ? "register" : "login");
+              setError("");
+            }}
+          >
+            {mode === "login" ? " Register" : " Login"}
+          </button>
+        </p>
       </div>
     </div>
   );
@@ -227,7 +418,7 @@ function App() {
    SIDEBAR
 ========================================================= */
 
-function Sidebar({ page, navigate, open }) {
+function Sidebar({ page, navigate, open, user }) {
   const items = [
     {
       id: "dashboard",
@@ -259,7 +450,18 @@ function Sidebar({ page, navigate, open }) {
       label: "Fix History",
       icon: "✓",
     },
-  ];
+
+    ...(user?.role === "admin"
+      ? [
+          {
+            id: "users",
+            label: "User Management",
+            icon: "♙",
+          },
+        ]
+      : []),
+    ];
+
 
   return (
     <>
@@ -335,8 +537,8 @@ function Sidebar({ page, navigate, open }) {
 /* =========================================================
    TOPBAR
 ========================================================= */
+function Topbar({ page, onMenu, user, onLogout }) {
 
-function Topbar({ page, onMenu }) {
   const titles = {
     dashboard: [
       "Dashboard",
@@ -392,15 +594,25 @@ function Topbar({ page, onMenu }) {
       </div>
 
       <div className="topbar-right">
-        <div className="connection-pill">
-          <span className="status-dot" />
-          <span>Backend Connected</span>
-        </div>
+  <div className="connection-pill">
+    <span className="status-dot" />
+    <span>Backend Connected</span>
+  </div>
 
-        <div className="avatar">
-          DX
-        </div>
-      </div>
+  <div className="topbar-user-info">
+  <span className="topbar-user">{user?.name}</span>
+  <span className={`role-badge ${user?.role}`}>
+    {user?.role?.toUpperCase()}
+  </span>
+</div>
+
+  <button
+    className="logout-button"
+    onClick={onLogout}
+  >
+    Logout
+  </button>
+</div>
     </header>
   );
 }
@@ -5072,6 +5284,184 @@ function EmptyInline({
     </div>
   );
 }
+/* =========================================================
+   USER MANAGEMENT - ADMIN ONLY
+========================================================= */
+
+function UserManagement() {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [savingUserId, setSavingUserId] = useState(null);
+
+  async function loadUsers() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const data = await api("/api/auth/users");
+      setUsers(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  async function toggleUserStatus(user) {
+    const nextStatus = !user.is_active;
+
+    const confirmed = window.confirm(
+      `${nextStatus ? "Activate" : "Deactivate"} ${user.name}'s account?`
+    );
+
+    if (!confirmed) return;
+
+    setSavingUserId(user.id);
+    setError("");
+
+    try {
+      await api(`/api/auth/users/${user.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          is_active: nextStatus,
+        }),
+      });
+
+      await loadUsers();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingUserId(null);
+    }
+  }
+
+  return (
+    <section className="user-management">
+      <div className="page-header">
+        <div>
+          <h1>User Management</h1>
+          <p>Manage registered DebugX accounts.</p>
+        </div>
+
+        <button
+          className="secondary-button"
+          onClick={loadUsers}
+          disabled={loading}
+        >
+          Refresh
+        </button>
+      </div>
+
+      <div className="user-summary">
+        <div className="user-summary-card">
+          <span>Total Users</span>
+          <strong>{users.length}</strong>
+        </div>
+
+        <div className="user-summary-card">
+          <span>Active Users</span>
+          <strong>
+            {users.filter((user) => user.is_active).length}
+          </strong>
+        </div>
+
+        <div className="user-summary-card">
+          <span>Inactive Users</span>
+          <strong>
+            {users.filter((user) => !user.is_active).length}
+          </strong>
+        </div>
+      </div>
+
+      {error && (
+        <div className="user-error">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="empty-inline">
+          Loading users...
+        </div>
+      ) : users.length === 0 ? (
+        <div className="empty-inline">
+          No registered users found.
+        </div>
+      ) : (
+        <div className="user-table-container">
+          <table className="user-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Registered</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {users.map((user) => (
+                <tr key={user.id}>
+                  <td>{user.name}</td>
+
+                  <td>{user.email}</td>
+
+                  <td>
+                    <span className={`role-badge ${user.role}`}>
+                      {user.role?.toUpperCase()}
+                    </span>
+                  </td>
+
+                  <td>{formatDate(user.created_at)}</td>
+
+                  <td>
+                    <span
+                      className={`account-status ${
+                        user.is_active ? "active" : "inactive"
+                      }`}
+                    >
+                      {user.is_active ? "Active" : "Inactive"}
+                    </span>
+                  </td>
+
+                  <td>
+                    {user.role === "admin" ? (
+                      <span className="protected-account">
+                        Protected
+                      </span>
+                    ) : (
+                      <button
+                        className={`user-action-button ${
+                          user.is_active ? "deactivate" : "activate"
+                        }`}
+                        disabled={savingUserId === user.id}
+                        onClick={() => toggleUserStatus(user)}
+                      >
+                        {savingUserId === user.id
+                          ? "Updating..."
+                          : user.is_active
+                            ? "Deactivate"
+                            : "Activate"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 
 export default App;
 

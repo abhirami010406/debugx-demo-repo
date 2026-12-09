@@ -1,15 +1,17 @@
 ﻿import os
 from dotenv import load_dotenv
-from fastapi import Depends, Header
+from .auth import router as auth_router, get_current_user, require_admin
 import hashlib
 import logging
 from pathlib import Path, PureWindowsPath
+from fastapi.responses import JSONResponse
 from typing import Any
 from .github_ci import get_ci_status_for_pr
 from .github_pr import create_debugx_pull_request
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .correlation import build_correlations
+from .auth import router as auth_router
 from datetime import datetime, timezone
 from .models import (
     IncidentRequest,
@@ -47,6 +49,7 @@ app = FastAPI(
     description="AI-powered software incident analysis and debugging platform",
     version="2.0.0",
 )
+app.include_router(auth_router)
 # ============================================================
 # INGESTION AUTHENTICATION
 # ============================================================
@@ -133,6 +136,41 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# ============================================================
+# CSRF PROTECTION
+# ============================================================
+
+@app.middleware("http")
+async def csrf_protection(request, call_next):
+
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+
+        path = request.url.path
+
+        # API-key authenticated integrations are exempt.
+        api_key_routes = {
+            "/api/ingest",
+            "/api/accept-fix",
+        }
+
+        is_review_endpoint = (
+            path.startswith("/api/incidents/")
+            and path.endswith("/review-fix")
+        )
+
+        if path not in api_key_routes and not is_review_endpoint:
+
+            origin = request.headers.get("origin")
+
+            if not origin or origin not in CORS_ORIGINS:
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "detail": "Request rejected: invalid or missing Origin."
+                    },
+                )
+
+    return await call_next(request)
 
 
 def model_to_dict(model):
@@ -228,7 +266,10 @@ def health():
 # ============================================================
 
 @app.post("/api/analyze", response_model=AnalysisResult)
-def analyze_incident(request: IncidentRequest):
+def analyze_incident(
+    request: IncidentRequest,
+    user=Depends(get_current_user),
+):
     try:
         result = analyze(request)
 
@@ -415,7 +456,7 @@ def ingest_incident(
 # ============================================================
 
 @app.get("/api/incidents")
-def get_incidents():
+def get_incidents(user=Depends(get_current_user)):
     return list_incidents()
 
 
@@ -424,7 +465,7 @@ def get_incidents():
 # ============================================================
 
 @app.get("/api/incidents/recent")
-def get_recent_incidents():
+def get_recent_incidents(user=Depends(get_current_user)):
     incidents = list_incidents()
     return incidents[-10:][::-1]
 
@@ -434,7 +475,10 @@ def get_recent_incidents():
 # ============================================================
 
 @app.delete("/api/incidents/{incident_id}")
-def delete_incident(incident_id: str):
+def delete_incident(
+    incident_id: str,
+    user=Depends(require_admin),
+):
     if not remove_incident(incident_id):
         raise HTTPException(
             status_code=404,
@@ -452,7 +496,7 @@ def delete_incident(incident_id: str):
 # ============================================================
 
 @app.delete("/api/incidents")
-def delete_all_incidents():
+def delete_all_incidents(user=Depends(require_admin)):
     remove_all_incidents()
 
     return {
@@ -465,7 +509,7 @@ def delete_all_incidents():
 # ============================================================
 
 @app.get("/api/dashboard")
-def dashboard():
+def dashboard(user=Depends(get_current_user)):
 
     incidents = list_incidents()
 
@@ -507,7 +551,7 @@ def dashboard():
 # ============================================================
 
 @app.get("/api/incidents/trends")
-def incident_trends():
+def incident_trends(user=Depends(get_current_user)):
 
     incidents = list_incidents()
 
@@ -548,7 +592,7 @@ def incident_trends():
 # ============================================================
 
 @app.get("/api/incidents/correlation")
-def incident_correlation():
+def incident_correlation(user=Depends(get_current_user)):
 
     incidents = list_incidents()
 
@@ -568,7 +612,10 @@ def incident_correlation():
 # ============================================================
 
 @app.get("/api/incidents/{incident_id}")
-def get_incident(incident_id: str):
+def get_incident(
+    incident_id: str,
+    user=Depends(get_current_user),
+):
     incident = fetch_incident(incident_id)
 
     if incident is None:
@@ -1128,10 +1175,13 @@ def accept_fix(
 # ============================================================
 
 @app.get("/api/fix-history")
-def get_fix_history():
+def get_fix_history(user=Depends(get_current_user)):
     return list_fix_history()
 @app.get("/api/incidents/{incident_id}/ci")
-def get_incident_ci(incident_id: str):
+def get_incident_ci(
+    incident_id: str,
+    user=Depends(get_current_user),
+):
     try:
         incident = fetch_incident(incident_id)
 
