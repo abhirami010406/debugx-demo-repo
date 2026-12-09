@@ -33,7 +33,9 @@ async function api(url, options = {}) {
 
   return data;
 }
-
+function isValidReviewKey(value) {
+  return /^[\x21-\x7E]+$/.test(value.trim());
+}
 /* =========================================================
    GENERAL HELPERS
 ========================================================= */
@@ -2752,6 +2754,12 @@ function IncidentDetails({
       setFixError("Enter the developer review key first.");
       return;
     }
+if (!isValidReviewKey(reviewKey)) {
+  setFixError(
+    "Invalid review key format. Use the original ASCII Developer Review Key."
+  );
+  return;
+}
 
     try {
       setReviewingFix(true);
@@ -2802,6 +2810,12 @@ function IncidentDetails({
       );
       return;
     }
+if (!isValidReviewKey(reviewKey)) {
+  setFixError(
+    "Invalid review key format. Use the original ASCII Developer Review Key."
+  );
+  return;
+}
 
     if (!currentIncident?.incident_id) {
       setFixError(
