@@ -186,7 +186,7 @@ def set_session_cookie(response: Response, user_id: str):
         value=create_session_token(user_id),
         httponly=True,
         secure=os.getenv("DEBUGX_COOKIE_SECURE", "false").lower() == "true",
-        samesite="strict",
+        samesite="none",
         max_age=SESSION_HOURS * 60 * 60,
         path="/",
     )
@@ -452,7 +452,7 @@ def logout(response: Response):
         path="/",
         httponly=True,
         secure=os.getenv("DEBUGX_COOKIE_SECURE", "false").lower() == "true",
-        samesite="strict",
+        samesite="none",
     )
 
     return {"message": "Logged out successfully."}
