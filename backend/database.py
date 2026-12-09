@@ -1,7 +1,6 @@
 ﻿import os
 from pathlib import Path
 from functools import lru_cache
-from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
 from sqlalchemy import URL, create_engine
@@ -40,10 +39,27 @@ def build_database_url():
     )
 
 
+def get_connect_args():
+    ssl_enabled = os.getenv("DEBUGX_DB_SSL", "false").lower() == "true"
+
+    if not ssl_enabled:
+        return {}
+
+    return {
+        "ssl_ca": os.getenv(
+            "DEBUGX_DB_SSL_CA",
+            "/etc/ssl/certs/ca-certificates.crt",
+        ),
+        "ssl_verify_cert": True,
+        "ssl_verify_identity": True,
+    }
+
+
 @lru_cache(maxsize=1)
 def get_engine():
     return create_engine(
         build_database_url(),
+        connect_args=get_connect_args(),
         pool_pre_ping=True,
         pool_recycle=1800,
         pool_size=5,
