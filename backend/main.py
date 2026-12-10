@@ -333,46 +333,56 @@ def ingest_incident(
         )
 
         # ----------------------------------------------------
+        # ----------------------------------------------------
         # STEP 3
-        # Retrieve REAL source code from GitHub
-# ----------------------------------------------------
-# Prefer source captured directly from the monitored
-# application. Use GitHub only as a fallback.
+        # Retrieve complete source code from GitHub.
+        # Prefer GitHub source for safe full-file fixes.
+        # ----------------------------------------------------
 
-        if incident.source_code and incident.source_code.strip():
+        github_source_retrieved = False
 
-            logger.info("Using source captured from monitored application.")
+        github_file_path = (
+            request.source_file.strip().replace("\\", "/")
+            if request.source_file and request.source_file.strip()
+            else source_path
+        )
 
-        elif request.repository and source_path:
+        if request.repository and github_file_path:
 
             try:
-
                 source_code = get_source_code(
-                repository=request.repository,
-                file_path=source_path,
-                branch=request.branch or "main",
-        )
-                if source_code:
+                    repository=request.repository,
+                    file_path=github_file_path,
+                    branch=request.branch or "main",
+                )
 
+                if source_code and source_code.strip():
                     incident.source_code = source_code
+                    github_source_retrieved = True
 
                     logger.info(
-                        "GitHub source retrieved: %s/%s",
+                        "Complete GitHub source retrieved: %s/%s",
                         request.repository,
-                        source_path,
+                        github_file_path,
                     )
 
             except Exception as github_error:
-
-        # GitHub retrieval failure should not
-        # destroy the incident.
-        #
-        # DebugX can still analyze the stack trace.
-
                 logger.warning(
-                    "GitHub source retrieval failed: %s",
+                    "GitHub source retrieval failed; "
+                    "falling back to monitored application source: %s",
                     github_error,
                 )
+
+        if not github_source_retrieved:
+            if incident.source_code and incident.source_code.strip():
+                logger.info(
+                    "Using source captured from monitored application."
+                )
+            else:
+                logger.warning(
+                    "No source code available for incident analysis."
+                )
+
 
         # ----------------------------------------------------
         # STEP 4
@@ -960,6 +970,7 @@ def accept_fix(
                 repository=repository,
                 file_path=file_path,
                 fixed_code=validated_fixed_code,
+                original_code=fix_preview.get("original_code") or "",
                 base_branch=request.base_branch or "main",
                 root_cause=incident.get("root_cause", ""),
                 suggested_fix=incident.get("suggested_fix", ""),
