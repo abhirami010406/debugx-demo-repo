@@ -2592,19 +2592,81 @@ def build_evidence(
 
     if incident.source_code:
 
+        source = strip_code_fences(
+            incident.source_code
+        ).strip()
+
+        normalized_error = normalize_error_type(
+            incident.error_type
+        )
+
+        supported_error_type = normalized_error in {
+            "keyerror",
+            "indexerror",
+            "valueerror",
+        }
+
+        source_supports_error = False
+
+        if normalized_error == "keyerror":
+            source_supports_error = bool(
+                re.search(
+                    r"""[A-Za-z_][A-Za-z0-9_]*\s*\[\s*['"][^'"]+['"]\s*\]""",
+                    source,
+                )
+            )
+
+        elif normalized_error == "indexerror":
+            source_supports_error = bool(
+                re.search(
+                    r"\b[A-Za-z_][A-Za-z0-9_]*\s*\[\s*\d+\s*\]",
+                    source,
+                )
+            )
+
+        elif normalized_error == "valueerror":
+            source_lower = source.lower()
+            source_supports_error = (
+                "int(" in source_lower
+                or "float(" in source_lower
+                or "valueerror" in source_lower
+            )
+
+        if source_supports_error:
+            title = "Potentially relevant source code"
+            description = (
+                "The supplied source contains an operation "
+                "associated with the reported error type."
+            )
+            confidence = 0.85
+
+        elif supported_error_type:
+            title = "Source code mismatch"
+            description = (
+                "Source code was supplied, but DebugX could "
+                "not verify an operation matching the reported "
+                "error type. The source cannot currently confirm "
+                "the root cause."
+            )
+            confidence = 0.0
+
+        else:
+            title = "Source code available"
+            description = (
+                "Source code was supplied, but automatic "
+                "matching is not implemented for this error type."
+            )
+            confidence = 0.0
+
         evidence.append(
             EvidenceItem(
                 type="source_code",
-                title="Failing source code",
-                description=(
-                    "The supplied source code contains "
-                    "the operation associated with the incident."
-                ),
+                title=title,
+                description=description,
                 source="Application source",
-                confidence=0.95,
+                confidence=confidence,
             )
         )
-
     if memory_match:
 
         similarity = clamp_confidence(
