@@ -3059,9 +3059,9 @@ if (!isValidReviewKey(reviewKey)) {
    * Only expose a validated fixed_code as
    * an actionable fix.
    */
-  const hasFix = Boolean(
-    currentIncident.fixed_code
-  );
+  const hasFix =
+    Boolean(currentIncident.fixed_code) &&
+    currentIncident.fix_validated === true;
 
   const prUrl =
     currentIncident.pull_request_url ||
@@ -3456,7 +3456,8 @@ if (!isValidReviewKey(reviewKey)) {
         />
 
         {!hasPR &&
-        !currentIncident.fix_accepted ? (
+        !currentIncident.fix_accepted &&
+        hasFix ? (
           <>
             <div className="empty-remediation">
               <div className="remediation-icon">
@@ -3577,13 +3578,20 @@ if (!isValidReviewKey(reviewKey)) {
               </div>
             )}
           </>
-        ) : (
+        ) : hasFix || hasPR ? (
           <RemediationStatus
             incident={currentIncident}
             ci={ci}
             loading={loadingCI}
             error={ciError}
           />
+        ) : (
+          <div className="error-box">
+            <span>!</span>
+            Fix validation failed. Developer approval
+            and Pull Request creation are disabled.
+            Review the validation errors before retrying.
+          </div>
         )}
       </div>
 
