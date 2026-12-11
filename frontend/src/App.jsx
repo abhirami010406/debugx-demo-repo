@@ -28,7 +28,9 @@ async function api(url, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(data?.detail || "Request failed");
+    const error = new Error(data?.detail || "Request failed");
+    error.status = response.status;
+    throw error;
   }
 
   return data;
@@ -153,19 +155,49 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    async function checkSession() {
+  let cancelled = false;
+
+  const wait = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function checkSession() {
+    const retryDelays = [3000, 5000, 8000, 12000, 15000, 15000];
+
+    for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
       try {
         const currentUser = await api("/api/auth/me");
-        setUser(currentUser);
-      } catch {
-        setUser(null);
-      } finally {
-        setAuthLoading(false);
+
+        if (!cancelled) {
+          setUser(currentUser);
+        }
+
+        break;
+      } catch (error) {
+        const temporaryFailure =
+          !error.status || error.status >= 500;
+
+        if (!temporaryFailure || attempt === retryDelays.length) {
+          if (!cancelled) {
+            setUser(null);
+          }
+          break;
+        }
+
+        await wait(retryDelays[attempt]);
       }
     }
 
-    checkSession();
-  }, []);
+    if (!cancelled) {
+      setAuthLoading(false);
+    }
+  }
+
+  checkSession();
+
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
   const navigate = (nextPage) => {
     setPage(nextPage);
