@@ -284,6 +284,20 @@ DebugX has a working React frontend, FastAPI backend, MySQL integration, Docker 
 
 Production cloud deployment and environment-specific production configuration are separate deployment steps and must be completed before treating a deployment as production-ready.
 
+## Screenshots
+
+### Dashboard
+![DebugX Dashboard](screenshot%20debugx/dashboard.jpeg)
+
+### Analyze Incident
+![Analyze Incident](screenshot%20debugx/analyze-incident.jpeg)
+
+### Incident Details and Fix Validation
+![Incident Details](screenshot%20debugx/incident-details.jpeg)
+
+### User Management
+![User Management](screenshot%20debugx/user-management.jpeg)
+
 ## Future Improvements
 
 Potential areas for further development include expanded automated test coverage, deployment automation, monitoring and alerting, and production cloud hosting.
