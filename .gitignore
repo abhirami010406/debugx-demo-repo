@@ -66,3 +66,4 @@ debugx-test-event.json
 *.pre_approval_backup
 /wsl -d Ubuntu-DebugX.txt
 /frontend/src/App_backup.jsx
+.venv-wsl/

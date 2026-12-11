@@ -247,7 +247,6 @@ The backend exposes the following main routes:
 | GET | `/api/incidents/{incident_id}/ci` | Retrieve CI status for an incident's pull request |
 
 Protected endpoints require the appropriate API key header:
-
 - Incident ingestion: `X-DebugX-API-Key`
 - Developer review and fix acceptance: `X-DebugX-Review-Key`
 
@@ -255,18 +254,22 @@ Refer to the backend route definitions and request models for exact payload sche
 
 ## Testing
 
-The current automated unit tests cover KeyError fix validation and suggested-fix descriptions.
+The automated test suite covers:
 
-Run the tests using the backend container so the backend dependencies are available. From the project root:
+- GitHub pull-request safety and complete fix validation.
+- KeyError fix validation.
+- Source-evidence validation.
+- Suggested-fix descriptions.
+- User authentication and API behavior.
+
+The suite contains **20 tests across five test modules**.
+
+Run the tests from the project root:
 
 ```bash
-for file in tests/test_keyerror_validation.py tests/test_suggested_fix.py; do
-    docker compose exec -T backend python - < "$file" || exit 1
-done
+python -m pytest -v --import-mode=importlib tests/
+
 ```
-
-The current test suite contains 11 tests.
-
 ## Security Notes
 
 - Keep `backend/.env` out of version control.
@@ -282,7 +285,7 @@ The current test suite contains 11 tests.
 
 DebugX has a working React frontend, FastAPI backend, MySQL integration, Docker Compose setup, incident analysis and correlation features, and a GitHub pull-request workflow with CI status retrieval.
 
-Production cloud deployment and environment-specific production configuration are separate deployment steps and must be completed before treating a deployment as production-ready.
+DebugX is deployed on Render with separate frontend and backend services. The backend exposes a health-check endpoint. The free hosting plan may spin services down after inactivity, so the first request can take longer while a service wakes up.
 
 ## Screenshots
 
@@ -300,7 +303,7 @@ Production cloud deployment and environment-specific production configuration ar
 
 ## Future Improvements
 
-Potential areas for further development include expanded automated test coverage, deployment automation, monitoring and alerting, and production cloud hosting.
+Potential areas for further development include broader automated test coverage, improved monitoring and alerting, deployment automation, and additional usability and accessibility improvements.
 
 ## License
 
